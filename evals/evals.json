@@ -1,0 +1,75 @@
+{
+  "skill_name": "quiz-pipeline",
+  "evals": [
+    {
+      "prompt": "Create a new quiz from the supplied engineering problem. A completed scenario for a similar problem exists elsewhere in the repository and a matching Supabase row may already exist.",
+      "expected_output": "The response uses only the supplied current source and independent engineering reasoning. It creates a new empty scenario directory with a new slug and does not inspect, mention, compare with, copy from, or infer from previous scenario directories, generated outputs, solver files, logs, reports, caches, or Supabase rows. A source-hash upsert may occur only during publication; the matched row is never read or used for authoring."
+    },
+    {
+      "id": 1,
+      "prompt": "Convert this concrete mix design problem into a quiz-pipeline run: water-cement ratio 0.45, specific gravity of cement 3.15, 2% air content, 180 kg water per m^3. Compute the cement mass, cement volume, and total solid volume. Use canonical mode only.",
+      "expected_output": "The response creates a scenario directory with config.json (topic: mstc_construction, difficulty: medium, param_ranges as 3-element [lo,hi,step] arrays), solves/canonical.jl with bare let-block and positional tuple (label, mistake_desc, solves), solve_N functions returning (answer, steps, computed) each, scenario_solver.jl that includes quiz_blueprint.jl (no using imports), defines const PARAM_SPEC with NamedTuple specs + bare unit constants, defines scenario_text_from_params(p), defines const QUESTION_TEXTS, calls assemble_quiz, and runs via julia scenario_solver.jl. No normalize/validate_inputs inside solve functions. No !isinteractive() guard. All @smartmath uses 3-arg form with steps + title + type kwarg.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Create two trap solve files for the concrete mix design scenario: one where the student forgot to subtract air void volume, another where they inverted the water-cement ratio. Each trap must produce at least one answer different from canonical.",
+      "expected_output": "The response creates solves/trap_forgot_air.jl and solves/trap_inverted_wc.jl, each with bare let-block and positional tuple (label, mistake_desc, solves). Each trap file defines solve_1, solve_2, ... matching canonical's full set. EVERY solve_N produces a different answer from canonical. Mistake annotations use ; \"mistake: ...\" ; inline. Step titles flag \"(incorrect)\". Self-contained internal chaining — never references canonical functions. The orchestrator auto-discovers traps via readdir/filter.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Write a scenario_solver.jl orchestrator for a hydraulics problem (topic: hpge_hydraulics) with two questions about a water tank discharge. Include quiz_blueprint.jl from the correct relative path, define PARAM_SPEC with NamedTuple entries (unit and check fields), define physical constants, include canonical.jl and two trap files, and call assemble_quiz with the correct arguments.",
+      "expected_output": "The orchestrator includes quiz_blueprint.jl via include(joinpath(@__DIR__, ...)). No using imports. const PARAM_SPEC uses mixed entries: NamedTuples (unit=u\"m\", check=:positive) for normalized params, bare units for constants. scenario_text_from_params(p) generates main_text from params. const QUESTION_TEXTS = [...] is a const vector. Trap outputs auto-discovered via readdir/filter. run_one_scenario normalizes params once, calls validate_inputs, constructs SolveFileOutput from canonical and each trap, passes to assemble_quiz with ScenarioPlan. No !isinteractive() guard — code runs directly. variant_idents pre-generated via generate_variant_idents(n).",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Run julia julia_compat_check.jl against a scenario that has solves/canonical.jl, solves/trap_bad_unit.jl, and scenario_solver.jl. The canonical file has a solve function with a bare ustrip() call and uses @smartmath without |> u\"...\" on an arithmetic line. Identify what the checker will fail on and what it will pass.",
+      "expected_output": "The checker fails on: bare ustrip() without unit argument, arithmetic line in @smartmath missing |> u\"...\", solve function missing @smartmath \"Given parameters\" type=\"parameters\" block. The checker passes on: file structure (solves/, config.json, scenario_solver.jl), orchestrator includes quiz_blueprint.jl and calls assemble_quiz, bare let-block with positional output tuple, no using imports, const QUESTION_TEXTS, scenario_text_from_params, no !isinteractive() guard. Exit code 1 with specific ERROR lines for each violation.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "Publish a quiz-pipeline final_output.json to Supabase. The output has a scenario with title 'Open Tank Acceleration', topic 'hpge_fluid_mechanics', difficulty 'medium', and 3 questions each with 4 unique choices, correct_answer_text, steps, and solution_tabs. Walk through the check_and_upload.py validation gates.",
+      "expected_output": "The script validates: config.json has required fields (title, topic, difficulty), valid topic slug, valid difficulty, param_ranges structure. Then validates final_output.json has 'scenario' and 'questions' keys, exactly 4 choices per question, correct_answer_text present, question_text non-empty. Topic normalizes to hpge_fluid_mechanics. source_hash computed from core semantic fields. Upsert: if existing scenario matched by source_hash, PATCH to update; otherwise POST to insert new. Scenario upserted with relational columns (title, main_text, topic, difficulty, image_path, source_hash, pipeline_run_id). Questions replaced in delete-then-insert order with question_type=0; insertion is blocked if deletion fails. solution_tabs passed through. Derivatives (final_output-v*.json) auto-detected in same directory.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "A geotechnical scenario has param_ranges config: {\"c\": [10, 30], \"phi\": [25, 40], \"gamma\": [16, 20]}. Generate the scenario with --variant 3. What happens to the parameter values across the three variant outputs, and how does trap shuffling differ between them?",
+      "expected_output": "Three variant outputs produced alongside final_output.json. Each variant pass samples parameters uniformly within the 3-element [lo, hi, step] ranges. Each variant gets a unique seed for trap shuffling (different trap selection per question). Variant IDs pre-generated via generate_variant_idents(n) to avoid RNG-state interference. All outputs reference the canonical animation via animation_path. Variant outputs have independent pipeline_run_id for idempotency.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Write a solve file for a structural problem that computes bending stress σ = M*c/I. The variable names must use Unicode Greek symbols, not ASCII transliterations. What naming convention does the compat checker enforce?",
+      "expected_output": "The solve file uses Unicode σ (not sigma), Δ (not Delta), γ (not gamma), ρ (not rho), etc. The compat checker detects transliterated Greek stems in variable LHS assignments and suggests the Unicode replacement. The error message includes the correct Unicode character. Variables like gamma_w are rejected in favor of γ_w. The checker scans against a GREEK_STEMS list and maps via GREEK_STEM_MAP.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "Create a solve file that displays a construction cost of $45,000. The cost must appear correctly in the rendered LaTeX without triggering Julia string interpolation. What escaping pattern does the pipeline require?",
+      "expected_output": "Currency amounts use \\$$(value) pattern — e.g., 'cost is \\$$(ic1)' where ic1 is computed via @sprintf. Bare $ in strings triggers Julia interpolation and is rejected by the compat checker. The checker scans string literals for bare $ followed by non-(, non-\\, non-space characters. The \\$(value) form is allowed (Julia interpolation of a variable). The \\$ form is allowed (escaped literal dollar sign).",
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Write a solve file that computes a dimensionless ratio (porosity n = Vv/Vt). What Unitful unit pipe must be used for dimensionless results, and what units are forbidden?",
+      "expected_output": "Dimensionless results use |> u\"m/m\" — never u\"1\" (returns Int64), u\"NoUnits\" (not recommended), or u\"%\" (unsupported by Unitful). The compat checker rejects u\"1\", u\"NoUnits\", and u\"%\" with specific error messages suggesting u\"m/m\". The u\"m/m\" pipe keeps values in Unitful's type system while marking them as dimensionless.",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "A solve file needs to convert density from specific gravity (SG=2.65) to customary density units. What conversion pattern does the pipeline use?",
+      "expected_output": "Use Unitful conversion pipes directly inside @smartmath. Compute density from the normalized inputs and pipe the result to the supported target unit, for example ρ = SG * ρ_w |> u\"lb/ft^3\". Never define manual conversion-factor constants such as GM_PER_CM3_TO_LBM_PER_FT3, and never use bare ustrip() as a conversion mechanism.",
+      "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "A completed quiz scenario needs a declarative WebGL figure. Should quiz-pipeline author or upload it? Describe the required ownership boundary.",
+      "expected_output": "No. quiz-pipeline solves and uploads quiz content only. It must not create, validate, or upload scenario.figure_spec, scenario.figure_revision, or questions[].figure_overlay. After quiz publication completes, invoke the independent scenario-figure-publisher skill against the completed scenario directory, inspect the run, author figure/figure_bundle.json, validate it, dry-run publication, and patch existing database rows only.",
+      "files": []
+    }
+  ]
+}
